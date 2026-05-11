@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Todoリスト</title>
+  <style>
+    :root {
+      --primary: #4CAF50;
+      --primary-dark: #388E3C;
+      --danger: #f44336;
+      --warning: #FF9800;
+      --gray: #9E9E9E;
+      --bg: #f0f2f5;
+      --card: #ffffff;
+      --text: #212121;
+      --text-light: #757575;
+      --border: #e0e0e0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .app {
+      max-width: 600px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .nav {
+      display: flex;
+      background: var(--card);
+      border-bottom: 2px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .nav button {
+      flex: 1;
+      padding: 14px 8px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--text-light);
+      font-weight: 500;
+      min-height: 44px;
+    }
+    .nav button.active {
+      color: var(--primary-dark);
+      border-bottom: 2px solid var(--primary);
+      margin-bottom: -2px;
+    }
+    .view { display: none; padding: 16px; flex: 1; }
+    .view.active { display: block; }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .card-title {
+      font-size: 14px;
+      color: var(--text-light);
+      margin-bottom: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .input-row { display: flex; gap: 8px; }
+    .input-row input {
+      flex: 1;
+      padding: 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 16px;
+      outline: none;
+    }
+    .input-row input:focus { border-color: var(--primary); }
+    button {
+      min-height: 44px;
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: white; padding: 12px 20px; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-danger {
+      background: transparent;
+      color: var(--danger);
+      border: 1.5px solid var(--danger);
+      padding: 8px 14px;
+      font-size: 13px;
+      min-height: 36px;
+    }
+    .btn-confirm {
+      width: 100%;
+      background: var(--primary);
+      color: white;
+      padding: 14px;
+      font-size: 16px;
+      border-radius: 10px;
+      margin-top: 8px;
+    }
+    .btn-confirm:hover:not(:disabled) { background: var(--primary-dark); }
+    .item-list { list-style: none; }
+    .item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .item-row:last-child { border-bottom: none; }
+    .item-name { font-size: 16px; flex: 1; }
+    .item-date { font-size: 12px; color: var(--text-light); margin-top: 2px; }
+    .check-row {
+      display: flex;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+    .check-row:last-child { border-bottom: none; }
+    .check-row input[type="checkbox"] {
+      width: 22px; height: 22px;
+      accent-color: var(--primary);
+      cursor: pointer; flex-shrink: 0;
+    }
+    .check-row label { font-size: 16px; cursor: pointer; flex: 1; }
+    .task-row {
+      display: flex;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .task-row:last-child { border-bottom: none; }
+    .task-name { font-size: 16px; flex: 1; min-width: 100px; }
+    .status-buttons { display: flex; gap: 6px; }
+    .status-btn {
+      padding: 8px 10px;
+      font-size: 13px;
+      min-height: 40px;
+      border-radius: 8px;
+      border: 1.5px solid transparent;
+      font-weight: 600;
+    }
+    .status-btn.done { background: #E8F5E9; color: #2E7D32; border-color: #A5D6A7; }
+    .status-btn.done.active { background: #4CAF50; color: white; border-color: #4CAF50; }
+    .status-btn.wip { background: #FFF3E0; color: #E65100; border-color: #FFCC80; }
+    .status-btn.wip.active { background: #FF9800; color: white; border-color: #FF9800; }
+    .status-btn.none { background: #F5F5F5; color: #616161; border-color: #BDBDBD; }
+    .status-btn.none.active { background: #9E9E9E; color: white; border-color: #9E9E9E; }
+    .date-header { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+    .summary { font-size: 14px; color: var(--text-light); margin-bottom: 12px; }
+    .empty { text-align: center; color: var(--text-light); padding: 32px 16px; font-size: 15px; }
+    .empty a { color: var(--primary); text-decoration: none; cursor: pointer; }
+    .toast {
+      display: none;
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #323232;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      z-index: 200;
+      max-width: 320px;
+      text-align: center;
+    }
+    .toast.show { display: block; }
+    .chart-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 0 16px;
+    }
+    #pie-chart { display: block; }
+    .chart-legend { display: flex; gap: 16px; margin-top: 12px; font-size: 13px; }
+    .legend-item { display: flex; align-items: center; gap: 5px; }
+    .legend-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <nav class="nav">
+    <button data-view="master" onclick="switchTab('master')">📋 マスター</button>
+    <button data-view="select" onclick="switchTab('select')">✏️ 今日を選ぶ</button>
+    <button class="active" data-view="today" onclick="switchTab('today')">📅 今日の進捗</button>
+  </nav>
+
+  <!-- View 1: マスター管理 -->
+  <div id="view-master" class="view">
+    <div class="card">
+      <div class="card-title">新しい項目を追加</div>
+      <div class="input-row">
+        <input type="text" id="master-input" placeholder="例：朝の散歩" maxlength="100">
+        <button class="btn-primary" onclick="addMasterItem()">追加</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">登録済み項目</div>
+      <ul class="item-list" id="master-list"></ul>
+    </div>
+  </div>
+
+  <!-- View 2: 今日のタスク選択 -->
+  <div id="view-select" class="view">
+    <div class="card">
+      <div class="card-title">今日やることを選んでください</div>
+      <ul class="item-list" id="select-list"></ul>
+    </div>
+    <button class="btn-confirm" id="confirm-btn" onclick="confirmToday()" disabled>今日のリストを確定する</button>
+  </div>
+
+  <!-- View 3: 今日の進捗 -->
+  <div id="view-today" class="view active">
+    <div class="card" id="quote-card">
+      <div class="card-title">今日の一言</div>
+      <div id="quote-text" style="font-size:15px;line-height:1.7;color:#333;margin-bottom:6px"></div>
+      <div id="quote-author" style="font-size:13px;color:var(--text-light);text-align:right"></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <div class="date-header" id="today-date"></div>
+        <input type="date" id="date-picker"
+          style="border:1.5px solid var(--border);border-radius:8px;padding:6px 10px;font-size:14px;color:var(--text);outline:none"
+          onchange="onDateChange(this.value)">
+      </div>
+      <div class="chart-wrap" id="chart-wrap" style="display:none">
+        <canvas id="pie-chart" width="180" height="180"></canvas>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#4CAF50"></div>完了</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#FF9800"></div>途中</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#9E9E9E"></div>未完了</div>
+        </div>
+      </div>
+      <div class="summary" id="today-summary"></div>
+      <ul class="item-list" id="today-list"></ul>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Storage ────────────────────────────────────────────
+
+function loadData() {
+  return {
+    master: JSON.parse(localStorage.getItem('todo_master') || '[]'),
+    logs:   JSON.parse(localStorage.getItem('todo_logs')   || '[]'),
+  }
+}
+
+function saveMaster(master) {
+  localStorage.setItem('todo_master', JSON.stringify(master))
+}
+
+function saveLogs(logs) {
+  localStorage.setItem('todo_logs', JSON.stringify(logs))
+}
+
+// ── State ──────────────────────────────────────────────
+
+const state = {
+  masterItems: [],
+  todayTasks: [],
+  selectedNames: new Set(),
+  currentDate: todayLocalStr(),
+}
+
+function todayLocalStr() {
+  return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' })
+}
+
+// ── Utilities ──────────────────────────────────────────
+
+function showToast(msg) {
+  const el = document.getElementById('toast')
+  el.textContent = msg
+  el.classList.add('show')
+  setTimeout(() => el.classList.remove('show'), 3000)
+}
+
+function esc(str) {
+  return String(str)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+}
+
+// ── Tab switching ──────────────────────────────────────
+
+function switchTab(view) {
+  document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view))
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view))
+  if (view === 'master') renderMaster()
+  if (view === 'select') renderSelect()
+  if (view === 'today') renderToday(state.currentDate)
+}
+
+// ── View 1: Master ─────────────────────────────────────
+
+function renderMaster() {
+  const { master } = loadData()
+  state.masterItems = master
+  const list = document.getElementById('master-list')
+  if (master.length === 0) {
+    list.innerHTML = '<li class="empty">まだ項目がありません</li>'
+    return
+  }
+  list.innerHTML = master.map((item, i) => `
+    <li class="item-row">
+      <div>
+        <div class="item-name">${esc(item.name)}</div>
+        <div class="item-date">${esc(item.createdDate)} 登録</div>
+      </div>
+      <button class="btn-danger" onclick="deleteMasterItem(${i})">削除</button>
+    </li>
+  `).join('')
+}
+
+function addMasterItem() {
+  const input = document.getElementById('master-input')
+  const name = input.value.trim()
+  if (!name) { showToast('項目名を入力してください'); return }
+  const { master, logs } = loadData()
+  if (master.some(m => m.name === name)) { showToast('この項目はすでに存在します'); return }
+  master.push({ name, createdDate: todayLocalStr() })
+  saveMaster(master)
+  input.value = ''
+  renderMaster()
+}
+
+function deleteMasterItem(index) {
+  const { master } = loadData()
+  if (!confirm(`「${master[index].name}」を削除しますか？`)) return
+  master.splice(index, 1)
+  saveMaster(master)
+  renderMaster()
+}
+
+document.getElementById('master-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addMasterItem()
+})
+
+// ── View 2: Select ─────────────────────────────────────
+
+function renderSelect() {
+  const { master, logs } = loadData()
+  const todayLogs = logs.filter(l => l.date === todayLocalStr())
+  state.selectedNames = new Set(todayLogs.map(l => l.name))
+  const list = document.getElementById('select-list')
+  const btn = document.getElementById('confirm-btn')
+  if (master.length === 0) {
+    list.innerHTML = '<li class="empty">マスターに項目がありません。<br>「マスター」タブから追加してください。</li>'
+    btn.disabled = true
+    return
+  }
+  list.innerHTML = master.map(item => {
+    const checked = state.selectedNames.has(item.name) ? 'checked' : ''
+    const id = 'chk-' + CSS.escape(item.name)
+    return `
+      <li class="check-row">
+        <input type="checkbox" id="${id}" ${checked} onchange="toggleSelect('${esc(item.name)}', this.checked)">
+        <label for="${id}">${esc(item.name)}</label>
+      </li>
+    `
+  }).join('')
+  btn.disabled = state.selectedNames.size === 0
+}
+
+function toggleSelect(name, checked) {
+  if (checked) state.selectedNames.add(name)
+  else state.selectedNames.delete(name)
+  document.getElementById('confirm-btn').disabled = state.selectedNames.size === 0
+}
+
+function confirmToday() {
+  const { logs } = loadData()
+  const dateStr = todayLocalStr()
+  const existingNames = new Set(logs.filter(l => l.date === dateStr).map(l => l.name))
+  for (const name of state.selectedNames) {
+    if (!existingNames.has(name)) {
+      logs.push({ date: dateStr, name, status: '未完了' })
+    }
+  }
+  saveLogs(logs)
+  showToast('今日のタスクを確定しました')
+  switchTab('today')
+}
+
+// ── View 3: Today ──────────────────────────────────────
+
+function renderToday(dateStr) {
+  state.currentDate = dateStr
+  const picker = document.getElementById('date-picker')
+  if (picker) picker.value = dateStr
+
+  const dateEl = document.getElementById('today-date')
+  const summaryEl = document.getElementById('today-summary')
+  const list = document.getElementById('today-list')
+
+  const d = new Date(dateStr + 'T00:00:00+09:00')
+  dateEl.textContent = d.toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' })
+
+  const { logs } = loadData()
+  const tasks = logs.filter(l => l.date === dateStr)
+
+  if (tasks.length === 0) {
+    summaryEl.textContent = ''
+    document.getElementById('chart-wrap').style.display = 'none'
+    list.innerHTML = '<li class="empty">今日のタスクがまだ選択されていません。<br><a onclick="switchTab(\'select\')">タスク選択へ →</a></li>'
+    return
+  }
+
+  const done = tasks.filter(t => t.status === '完了').length
+  const wip  = tasks.filter(t => t.status === '途中').length
+  const none = tasks.filter(t => t.status === '未完了').length
+  const pct  = Math.round((done / tasks.length) * 100)
+  summaryEl.textContent = `達成率: ${pct}%　完了: ${done} / 合計: ${tasks.length}`
+  drawPieChart(done, wip, none)
+
+  list.innerHTML = tasks.map((task, i) => `
+    <li class="task-row">
+      <div class="task-name">${esc(task.name)}</div>
+      <div class="status-buttons">
+        <button class="status-btn done ${task.status === '完了' ? 'active' : ''}"
+          onclick="updateStatus('${esc(task.name)}', '${esc(dateStr)}', '完了')">✅ 完了</button>
+        <button class="status-btn wip ${task.status === '途中' ? 'active' : ''}"
+          onclick="updateStatus('${esc(task.name)}', '${esc(dateStr)}', '途中')">🔄 途中</button>
+        <button class="status-btn none ${task.status === '未完了' ? 'active' : ''}"
+          onclick="updateStatus('${esc(task.name)}', '${esc(dateStr)}', '未完了')">⬜ 未完了</button>
+        <button class="status-btn" style="color:#f44336;border-color:#f44336;background:#fff0f0"
+          onclick="deleteTodayTask('${esc(task.name)}', '${esc(dateStr)}')">🗑️</button>
+      </div>
+    </li>
+  `).join('')
+}
+
+function updateStatus(name, dateStr, newStatus) {
+  const { logs } = loadData()
+  const target = logs.find(l => l.date === dateStr && l.name === name)
+  if (target) target.status = newStatus
+  saveLogs(logs)
+  renderToday(dateStr)
+}
+
+function deleteTodayTask(name, dateStr) {
+  if (!confirm(`「${name}」を今日のリストから削除しますか？`)) return
+  const { logs } = loadData()
+  const idx = logs.findIndex(l => l.date === dateStr && l.name === name)
+  if (idx !== -1) logs.splice(idx, 1)
+  saveLogs(logs)
+  renderToday(dateStr)
+}
+
+function onDateChange(dateStr) {
+  renderToday(dateStr)
+}
+
+// ── Pie Chart ──────────────────────────────────────────
+
+function drawPieChart(done, wip, none) {
+  const wrap = document.getElementById('chart-wrap')
+  const canvas = document.getElementById('pie-chart')
+  const total = done + wip + none
+  wrap.style.display = total > 0 ? 'flex' : 'none'
+  if (total === 0) return
+  const ctx = canvas.getContext('2d')
+  const cx = canvas.width / 2, cy = canvas.height / 2, r = cx - 10
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  const segments = [
+    { value: done, color: '#4CAF50' },
+    { value: wip,  color: '#FF9800' },
+    { value: none, color: '#9E9E9E' },
+  ]
+  let startAngle = -Math.PI / 2
+  for (const seg of segments) {
+    if (seg.value === 0) continue
+    const sweep = (seg.value / total) * 2 * Math.PI
+    ctx.beginPath()
+    ctx.moveTo(cx, cy)
+    ctx.arc(cx, cy, r, startAngle, startAngle + sweep)
+    ctx.closePath()
+    ctx.fillStyle = seg.color
+    ctx.fill()
+    startAngle += sweep
+  }
+  ctx.beginPath()
+  ctx.arc(cx, cy, r * 0.55, 0, 2 * Math.PI)
+  ctx.fillStyle = '#ffffff'
+  ctx.fill()
+  const pct = Math.round((done / total) * 100)
+  ctx.fillStyle = '#212121'
+  ctx.font = `bold ${cx * 0.4}px sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(`${pct}%`, cx, cy)
+}
+
+// ── Daily Quote ────────────────────────────────────────
+
+const QUOTES = [
+  { text: 'どんな状況も、見方を変えれば宝になる。', author: 'ひすいこたろう' },
+  { text: '過去は変えられない。でも、過去の意味は変えられる。', author: 'ひすいこたろう' },
+  { text: '幸せとは、なるものではなく、気づくものだ。', author: 'ひすいこたろう' },
+  { text: '今この瞬間を最高だと思えたとき、人生は変わり始める。', author: 'ひすいこたろう' },
+  { text: '人生に無駄なことは何ひとつない。すべては必然だ。', author: 'ひすいこたろう' },
+  { text: '最悪の出来事が、最高の転機になることがある。', author: 'ひすいこたろう' },
+  { text: '「ありがとう」と言える出来事を、今日も探してみよう。', author: 'ひすいこたろう' },
+  { text: '逆境は、あなたをより深い人間にするための贈り物だ。', author: 'ひすいこたろう' },
+  { text: '悩みの数だけ、人は深くなれる。', author: 'ひすいこたろう' },
+  { text: '人生は、どう見るかで決まる。', author: 'ひすいこたろう' },
+  { text: '感謝の数だけ、幸せが増えていく。', author: '小林正観' },
+  { text: 'ありがとうという言葉は、宇宙で最も美しい言葉だ。', author: '小林正観' },
+  { text: '喜ばれる存在になること。それが幸せへの近道だ。', author: '小林正観' },
+  { text: '不平不満を言わない一日が、あなたの人生を変える。', author: '小林正観' },
+  { text: '楽しいと思えることだけをやる。それが人生の極意だ。', author: '小林正観' },
+  { text: '宇宙は、感謝している人に味方する。', author: '小林正観' },
+  { text: '人生は、自分が心の中で思ったとおりになっていく。', author: '小林正観' },
+  { text: '今日という日に感謝できる人が、一番豊かな人だ。', author: '小林正観' },
+  { text: '笑顔でいるだけで、周りの人が幸せになる。', author: '小林正観' },
+  { text: '悩みは手放すほど、答えが向こうからやってくる。', author: '小林正観' },
+  { text: '成功する人は、うまくいかないことも楽しめる人だ。', author: '斎藤一人' },
+  { text: '天国言葉を使えば、人生は天国に向かっていく。', author: '斎藤一人' },
+  { text: '笑顔でいると、いいことが引き寄せられてくる。', author: '斎藤一人' },
+  { text: '「ツイてる」と言い続けると、本当にツイてくる。', author: '斎藤一人' },
+  { text: '愛と感謝の気持ちを持てば、人生はうまくいく。', author: '斎藤一人' },
+  { text: '人の悪口を言わないだけで、運気は上がっていく。', author: '斎藤一人' },
+  { text: 'どんな仕事も、楽しくやると決めた人が勝つ。', author: '斎藤一人' },
+  { text: '幸せだから笑うのではない。笑うから幸せになるのだ。', author: '斎藤一人' },
+  { text: '小さな親切の積み重ねが、大きな運をつくる。', author: '斎藤一人' },
+  { text: '自分を好きになると、人生はどんどん良くなっていく。', author: '斎藤一人' },
+]
+
+function showQuote() {
+  const today = todayLocalStr()
+  const seed = today.replace(/-/g, '') | 0
+  const q = QUOTES[seed % QUOTES.length]
+  document.getElementById('quote-text').textContent = `「${q.text}」`
+  document.getElementById('quote-author').textContent = `― ${q.author}`
+}
+
+// ── Init ───────────────────────────────────────────────
+
+showQuote()
+renderMaster()
+renderToday(todayLocalStr())
+</script>
+</body>
+</html>
